@@ -1,0 +1,13 @@
+method,site,auroc,nll,error_auroc,aurc
+baseline_CNN1D,A,0.7138,0.5308,0.6750,0.1545
+baseline_CNN1D,B,0.5939,0.6208,0.6069,0.2144
+baseline_CNN1D,C,0.5915,0.5373,0.6369,0.1682
+baseline_CNN1D,D,0.5459,0.5372,0.6061,0.1753
+logistic_regression,A,0.8285,0.4233,0.7716,0.0862
+logistic_regression,B,0.7583,0.5952,0.7036,0.1414
+logistic_regression,C,0.6770,0.5116,0.6550,0.1412
+logistic_regression,D,0.6151,0.6126,0.6401,0.1553
+baseline_MLP,A,0.8391,0.4279,0.7372,0.0836
+baseline_MLP,B,0.7694,0.6793,0.7151,0.1309
+baseline_MLP,C,0.7184,0.5041,0.6686,0.1195
+baseline_MLP,D,0.6704,0.6728,0.6525,0.1361

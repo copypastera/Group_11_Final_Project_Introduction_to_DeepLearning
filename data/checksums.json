@@ -1,0 +1,13 @@
+{
+  "files": {
+    "config.json": "9e4a93794ed1d7713138502745b203af08f54875fcb3bb0ee9d955b8dcd0f2d6",
+    "manifest.csv": "e5f07f4148f571bfc5c5a320ea51297cb2f307a30f5834a03dea1ae00cabe197",
+    "test_A.npz": "2f72518125aae1d5fc3e7b79788df54454a0aa6cee0fafcb901faf2a4259cc18",
+    "test_B.npz": "934f3e98ffbb7b7ce0ca5975fc05de33ac35fcc07926c5ddbcce75e005587317",
+    "test_C.npz": "d63427ed53e775401bff2d3476f68cbe494527426f9f8c492a8dedd31d7e48fd",
+    "test_D.npz": "e3087783656587b016a33cdb2a70f269a42bff54edbc01a8b2be83c625eb7c75",
+    "train.npz": "f07d29f50af72fc633388a67ff2113d5ab9830e3806b1c056b15af3615d948f7",
+    "val.npz": "cf70e950dc103c6e1f7d6ff483d3b28bda4e9a5ebd353feab14654b0bda00234"
+  },
+  "cohort_sha256": "606f0d70e0f66d9545f936fb7219398d9f54754b6c5866808220b3542f404c89"
+}

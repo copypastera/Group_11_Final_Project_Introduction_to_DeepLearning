@@ -1,0 +1,36 @@
+# Local course archive, external datasets and generated runs
+/archive/
+/data/*
+!/data/README.md
+!/data/checksums.json
+/runs/
+/dist/
+/build/
+*.npz
+*.npy
+*.pt
+*.pth
+*.joblib
+*.zip
+*.pkl
+*.parquet
+*predictions*.csv
+manifest.csv
+.env
+.env.*
+kaggle.json
+
+# Local environments, Python and notebook caches
+.venv*/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+~$*
+.DS_Store
+Thumbs.db
