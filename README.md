@@ -4,7 +4,7 @@
 
 *Escherichia coli* · Ciprofloxacin · DRIAMS 2018 · 4,383 spectra from four sites
 
-[Research report](reports/group-report.pdf) · [Slides](reports/slides.pptx) · [Results by site](reports/summary.md) · [Study protocol](docs/protocol.pdf) · [Hướng dẫn tiếng Việt](docs/huong-dan.md)
+[Research report](reports/group-report.pdf) · [Slides](reports/slides.pptx) · [Results by site](reports/summary.md) · [Study protocol](docs/protocol.pdf) · [Reproduction guide](docs/reproduction.md)
 
 Can a model tell when its predictions become unreliable at a new hospital? We trained on site A and evaluated on a held-out split of A and three external sites. The deep ensemble achieved the highest mean AUROC at all four sites. Yet its AUROC fell from **0.8436 on A to 0.6743 on D**. A cutoff calibrated for 80% coverage on A validation accepted **90.75%** of predictions on D. Among accepted spectra that were truly resistant, the ensemble classified **95.04%** as susceptible.
 
