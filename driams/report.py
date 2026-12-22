@@ -3,17 +3,19 @@
 import numpy as np
 import pandas as pd
 
-from .config import REFERENCE, SITES
-from .figures import NAMES, make_heatmaps, make_shift, make_transfer
+from .artifacts import comparison_table, model_table
+from .config import MODELS, REFERENCE, SITES
+from .figures import NAMES, SCORES, make_heatmaps, make_model_curves, make_shift, make_transfer
 
 FIELDS = ["auroc", "ap", "fnr", "error_auroc", "aurc", "coverage", "risk", "accepted_fnr"]
 GROUPS = ["method", "site", "score"]
 
 
-def summarize(rows):
+def summarize(rows, methods=NAMES):
     if rows.duplicated(GROUPS + ["run"]).any():
         raise ValueError("Duplicate method, site, score, run")
-    if set(rows.method) != set(NAMES) or set(rows.site) != set(SITES):
+    expected = {(name, site) for name in methods for site in SITES}
+    if set(zip(rows.method, rows.site)) != expected:
         raise ValueError("Missing method or site")
     if (rows[["tn", "fp", "fn", "tp"]].sum(axis=1) != rows.n).any():
         raise ValueError("Confusion matrix does not match test count")
@@ -83,20 +85,75 @@ def markdown(means, std, counts, baselines, ablation, label):
     return "\n".join(lines) + "\n"
 
 
-def render(source, out, label, diagnostics=None):
-    rows = pd.read_csv(source / "metrics.csv")
-    means, std, counts = summarize(rows)
-    main = means.xs("predictive_entropy", level="score")
+def save_summary(rows, out, methods, reference=None):
+    means, std, counts = summarize(rows, methods)
     means.join(std, rsuffix="_sd").join(counts.rename("runs")).to_csv(out / "summary.csv")
-    if source != REFERENCE:
-        ref, _, _ = summarize(pd.read_csv(REFERENCE / "metrics.csv"))
-        delta = means.subtract(ref)
-        delta.to_csv(out / "delta_vs_reference.csv")
+    if reference is not None:
+        ref, _, _ = summarize(reference, methods)
+        means.subtract(ref).to_csv(out / "delta_vs_reference.csv")
+    return means, std, counts
+
+
+def render_model(source, out, label, name):
+    folder = out / "models" / name
+    figures = folder / "figures"
+    figures.mkdir(parents=True, exist_ok=True)
+    rows = model_table(source, name, "metrics.csv")
+    ref = model_table(REFERENCE, name, "metrics.csv") if source != REFERENCE else None
+    means, _, counts = save_summary(rows, folder, [name], ref)
+    make_model_curves(name, model_table(source, name, "curves.csv"), figures)
+    lines = [
+        f"# {NAMES[name]} · {label}", "",
+        "Means across independent runs. Coverage and risk use the predictive entropy cutoff "
+        "estimated from the 80th percentile of site A validation scores.", "",
+        "| Site | Runs | AUROC | AP | FNR | Error AUROC | AURC | Coverage | Risk | Accepted FNR |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for site in SITES:
+        key = (name, site, "predictive_entropy")
+        row = means.loc[key]
+        lines.append(f"| {site} | {counts.loc[key]} | {row.auroc:.4f} | {row.ap:.4f} | {row.fnr:.1%} | "
+                     f"{row.error_auroc:.4f} | {row.aurc:.4f} | {row.coverage:.1%} | {row.risk:.1%} | "
+                     f"{row.accepted_fnr:.1%} |")
+    lines += ["", "![Risk by site](figures/risk_coverage.png)", ""]
+    if rows.score.nunique() > 1:
+        lines += ["## Error AUROC by uncertainty score", "",
+                  "| Score | A | B | C | D |", "|---|---:|---:|---:|---:|"]
+        for score, title in SCORES.items():
+            values = [means.loc[(name, site, score), "error_auroc"] for site in SITES]
+            lines.append(f"| {title} | " + " | ".join(f"{v:.4f}" for v in values) + " |")
+    if name == "deep_ensemble":
+        ablation = model_table(source, name, "ablation.csv")
+        lines += ["", "## AUROC by ensemble size", "",
+                  "| Members | A | B | C | D |", "|---:|---:|---:|---:|"]
+        for size, values in ablation.groupby(["members", "site"]).auroc.mean().unstack().iterrows():
+            lines.append(f"| {size} | " + " | ".join(f"{values[s]:.4f}" for s in SITES) + " |")
+    lines += ["", "[Download means and sample standard deviations](summary.csv)"]
+    path = folder / "summary.md"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    return path
+
+
+def render(source, out, label, diagnostics=None, model=None):
+    if model is not None:
+        return render_model(source, out, label, model)
+    for name in MODELS:
+        render_model(source, out, label, name)
+    rows = comparison_table(source, "metrics.csv")
+    ref = comparison_table(REFERENCE, "metrics.csv") if source != REFERENCE else None
+    means, std, counts = save_summary(rows, out, NAMES, ref)
+    main = means.xs("predictive_entropy", level="score")
     folder = out / "figures"
     folder.mkdir(exist_ok=True)
-    make_shift(diagnostics or source, folder)
+    diagnostic_root = diagnostics or source
+    # Original Python runs kept their diagnostic tables at the run root.
+    if (diagnostic_root / "diagnostics").is_dir():
+        diagnostic_root = diagnostic_root / "diagnostics"
+    make_shift(diagnostic_root, folder)
     make_heatmaps(means, main, folder)
-    make_transfer(main, pd.read_csv(source / "curves.csv"), folder)
-    report = markdown(means, std, counts, pd.read_csv(source / "baselines.csv"),
-                      pd.read_csv(source / "ablation.csv"), label)
-    (out / "summary.md").write_text(report, encoding="utf-8", newline="\n")
+    make_transfer(main, comparison_table(source, "curves.csv"), folder)
+    report = markdown(means, std, counts, pd.read_csv(source / "baselines/sweep.csv"),
+                      model_table(source, "deep_ensemble", "ablation.csv"), label)
+    path = out / "summary.md"
+    path.write_text(report, encoding="utf-8", newline="\n")
+    return path

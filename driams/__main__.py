@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from importlib.metadata import version
 from pathlib import Path
 
-from .config import C_GRID, PREPARED, QUICK, REFERENCE, REGULARIZATION, ROOT, Protocol
+from .config import C_GRID, MODELS, PREPARED, QUICK, REFERENCE, REGULARIZATION, ROOT, Protocol
 
 
 def arguments():
@@ -30,6 +30,7 @@ def arguments():
     replay = commands.add_parser("replay", help="recompute metrics from a Python run's saved draws")
     replay.add_argument("run", type=Path)
     for command in [report, run, replay]:
+        command.add_argument("--model", choices=MODELS, help="process one model only, skipping the baseline sweep")
         command.add_argument("--out", type=Path, help="new folder, defaults to runs/<command>-<timestamp>")
     return parser.parse_args()
 
@@ -41,7 +42,7 @@ def train(args, out, splits, hashes):
     from .data import scale_splits, sha256
     from .eda import describe
     from .evaluate import evaluate_run
-    from .training import infer, train_models
+    from .pipelines.runner import run_study
 
     cfg = QUICK if args.quick else Protocol()
     if args.threads < 1:
@@ -49,17 +50,19 @@ def train(args, out, splits, hashes):
     torch.set_num_threads(args.threads)
     torch.use_deterministic_algorithms(True)
     with threadpool_limits(limits=1, user_api="blas"):
-        describe(splits, out)
+        if args.model is None:
+            (out / "diagnostics").mkdir()
+            describe(splits, out / "diagnostics")
         data, rms = scale_splits(splits)
         packages = ["torch", "numpy", "scipy", "pandas", "scikit-learn", "matplotlib", "joblib", "threadpoolctl"]
-        metadata = dict(profile="quick" if args.quick else "full", protocol=asdict(cfg),
+        metadata = dict(profile="quick" if args.quick else "full", model=args.model, protocol=asdict(cfg),
                         training_rms=rms, regularization=REGULARIZATION, logistic_grid=C_GRID,
                         python=platform.python_version(), platform=platform.platform(), threads=args.threads,
                         packages={p: version(p) for p in packages}, dataset_sha256=hashes,
-                        source_sha256={p.name: sha256(p) for p in sorted((ROOT / "driams").glob("*.py"))})
+                        source_sha256={p.relative_to(ROOT).as_posix(): sha256(p)
+                                       for p in sorted((ROOT / "driams").rglob("*.py"))})
         (out / "run.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-        trained = train_models(data["train"], data["val"], rms, cfg, out)
-        infer(trained, data, cfg, out)
+        run_study(data, rms, cfg, out, args.model)
         evaluate_run(out, out)
 
 
@@ -86,16 +89,16 @@ def main():
     out.mkdir(exist_ok=False, parents=True)
     print(f"Output: {out.resolve()}", flush=True)
     if args.command == "report":
-        render(REFERENCE, out, "Submitted results")
+        report_path = render(REFERENCE, out, "Submitted results", model=args.model)
     elif args.command == "run":
         train(args, out, splits, hashes)
-        render(out, out, "Quick test" if args.quick else "CPU reproduction")
+        report_path = render(out, out, "Quick test" if args.quick else "CPU reproduction", model=args.model)
     elif args.command == "replay":
         from .evaluate import evaluate_run
         profile = json.loads((args.run / "run.json").read_text())["profile"]
-        evaluate_run(args.run, out)
-        render(out, out, f"Replay ({profile})", diagnostics=args.run)
-    print(f"Report: {(out / 'summary.md').resolve()}")
+        model = evaluate_run(args.run, out, args.model)
+        report_path = render(out, out, f"Replay ({profile})", diagnostics=args.run, model=model)
+    print(f"Report: {report_path.resolve()}")
 
 
 if __name__ == "__main__":

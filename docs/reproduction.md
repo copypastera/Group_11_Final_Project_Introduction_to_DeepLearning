@@ -4,7 +4,7 @@ To review the submitted work, open the [research report](../reports/group-report
 
 | Goal | Command | Required inputs |
 |---|---|---|
-| Rebuild the summary and five figures | `report` | [Aggregate tables](../results/reference/) included in Git |
+| Rebuild all model reports and the comparison | `report` | [Aggregate tables](../results/reference/) included in Git |
 | Verify the original dataset | `check --exact` | Eight original files in `data/prepared/` |
 | Verify the submitted metrics | `audit` | Prepared data and [archived probabilities](../results/reference/README.md#local-probability-audit) |
 | Train and evaluate on CPU | `run` | Verified prepared data |
@@ -28,7 +28,30 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m driams report
 ```
 
-The command prints the path to a new `summary.md` under `runs/`. The same directory contains `summary.csv` and five figures. A clean checkout includes all the input tables. This step leaves the original PDF and slides unchanged.
+The command prints the path to a new `summary.md` under `runs/`. The same directory contains `summary.csv`, five comparison figures and three model reports under `models/`. A clean checkout includes all the input tables. This step leaves the original PDF and slides unchanged.
+
+### Work with one model
+
+Use the same identifier with `report`, `run` or `replay`. Each command creates a fresh output folder. The program prints the path to the report when it finishes.
+
+| Identifier | Output inside a run | Study schedule |
+|---|---|---|
+| `single_mlp` | `models/single_mlp/` | 3 seeds, 1 deterministic pass each |
+| `mc_dropout` | `models/mc_dropout/` | 3 seeds, 50 stochastic passes per seed |
+| `deep_ensemble` | `models/deep_ensemble/` | 3 independent groups of 5 networks |
+
+```powershell
+# Read only the submitted MC Dropout tables
+.\.venv\Scripts\python.exe -m driams report --model mc_dropout
+
+# Train only MC Dropout from prepared data
+.\.venv\Scripts\python.exe -m driams run --model mc_dropout --out runs/dropout-study
+
+# Recompute its metrics from the saved draws
+.\.venv\Scripts\python.exe -m driams replay runs/dropout-study
+```
+
+When replaying a single-model run, the CLI reads the model name from `run.json`. For a full run, adding `--model` selects the corresponding model directory. Pass the run root to `replay` so it can find the configuration.
 
 ## Verify the original data and predictions
 

@@ -1,16 +1,17 @@
 # Provenance of the submitted results
 
-These seven tables are a snapshot of the group's original outputs. No new training results enter the snapshot. The [generated summary](../../reports/summary.md) and the five PNGs can be rebuilt using `python -m driams report` from the repository root.
+The tables preserve the original submissions. The [comparison](../../reports/summary.md) and individual model reports can be rebuilt with `python -m driams report` from the repository root.
 
-| Table | Original source and transformation |
-|---|---|
-| [metrics.csv](metrics.csv) | 112 rows. Join classification, uncertainty and selective tables for the logistic, Single MLP and ensemble runs. Join MC Dropout metrics to its threshold transfer table filtered to `cov80`. Harmonize column names. |
-| [ablation.csv](ablation.csv) | 36 entropy rows from the three ensemble ablation tables, joined by run, number of members and site |
-| [curves.csv](curves.csv) | Predictive entropy curves from each method. Mean selective risk over runs at each exact accepted count, stored to ten decimal places. |
-| [baselines.csv](baselines.csv) | Selected model test means displayed in the original baseline analysis, rounded there to four decimals |
-| [cohort.csv](cohort.csv) | Counts and fractions displayed by the preparation analysis |
-| [site_confusion.csv](site_confusion.csv) | Site prediction counts from the balanced five-fold diagnostic. Rows are true sites, columns are predictions. |
-| [distances_summary.csv](distances_summary.csv) | Original equal-size centroid distance estimates across 30 subsamples, rounded to six decimals |
+| Method | Per-run metrics | Mean risk–coverage curves | Additional tables |
+|---|---|---|---|
+| Single MLP | [12 rows](models/single_mlp/metrics.csv) | [Curves](models/single_mlp/curves.csv) | [Report](../../reports/models/single_mlp/summary.md) |
+| MC Dropout | [48 rows](models/mc_dropout/metrics.csv) | [Curves](models/mc_dropout/curves.csv) | [Report](../../reports/models/mc_dropout/summary.md) |
+| Deep Ensemble | [48 rows](models/deep_ensemble/metrics.csv) | [Curves](models/deep_ensemble/curves.csv) | [36 ablation rows](models/deep_ensemble/ablation.csv) · [Report](../../reports/models/deep_ensemble/summary.md) |
+| Logistic regression | [4 rows](baselines/metrics.csv) | [Curves](baselines/curves.csv) | [Exploratory baseline sweep](baselines/sweep.csv) |
+
+For Single MLP, logistic regression and ensembles, the tables join the submitted classification, uncertainty and selective prediction metrics. MC Dropout uses the threshold transfer rows filtered to `cov80`. Each curves file averages selective risk over runs at each exact accepted count, stored to ten decimal places. The ensemble ablation joins the three original tables by run, member count and site. The baseline sweep retains the original four-decimal test means.
+
+The shared [cohort counts](diagnostics/cohort.csv), [site confusion matrix](diagnostics/site_confusion.csv) and [centroid distance estimates](diagnostics/distances_summary.csv) come from the original preparation analysis. The site classifier used five balanced folds. Matrix rows represent true sites and columns represent predictions. The distance estimates summarize 30 equal-size subsamples.
 
 ## Reading the tables
 

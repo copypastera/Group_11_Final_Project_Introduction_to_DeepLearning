@@ -27,3 +27,6 @@ jobs:
         run: |
           python -m driams report --out runs/ci
           diff -u reports/summary.md runs/ci/summary.md
+          for model in single_mlp mc_dropout deep_ensemble; do
+            diff -u "reports/models/$model/summary.md" "runs/ci/models/$model/summary.md"
+          done

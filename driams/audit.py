@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 
 from .config import REFERENCE, SITES
+from .artifacts import comparison_table
 from .metrics import cutoffs, evaluate
 
 
@@ -58,8 +59,11 @@ def audit(folder, splits):
                     if method == "deep_ensemble" and row["score"] == "predictive_entropy":
                         ablations.append(dict(**record, members=count))
     keys = ["method", "run", "site", "score"]
-    for file, records, index in [("metrics", results, keys), ("ablation", ablations, keys + ["members"])]:
-        expected = pd.read_csv(REFERENCE / f"{file}.csv").set_index(index).sort_index()
+    metrics = comparison_table(REFERENCE, "metrics.csv")
+    ablation = pd.read_csv(REFERENCE / "models/deep_ensemble/ablation.csv")
+    for file, table, records, index in [("metrics", metrics, results, keys),
+                                        ("ablation", ablation, ablations, keys + ["members"])]:
+        expected = table.set_index(index).sort_index()
         actual = pd.DataFrame(records).set_index(index).sort_index()[expected.columns]
         pd.testing.assert_frame_equal(actual, expected, check_dtype=False, atol=1e-9, rtol=0)
         print(f"{file}: verified {len(actual)} rows x {len(actual.columns)} numeric fields")

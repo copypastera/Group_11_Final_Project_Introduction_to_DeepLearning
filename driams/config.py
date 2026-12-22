@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PREPARED = ROOT / "data" / "prepared"
 REFERENCE = ROOT / "results" / "reference"
+MODELS = ("single_mlp", "mc_dropout", "deep_ensemble")
 SITES = ("A", "B", "C", "D")
 COUNTS = {"train": 942, "val": 202, "test_A": 202, "test_B": 212, "test_C": 886, "test_D": 1939}
 TASK = {

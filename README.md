@@ -12,6 +12,18 @@ Can a model tell when its predictions become unreliable at a new hospital? We tr
 
 The figures and tables use the [original group results](results/reference/). The Python implementation can regenerate this report offline, audit saved predictions, or train from scratch. The historical numbers remain separate from new runs. This is a retrospective course study with no clinical deployment or target-site risk guarantee.
 
+## Model pipelines
+
+Each model has its own training schedule, inference code, saved probabilities and evaluation tables. The directory names match across the source code, reference results and generated runs.
+
+| Model | Training | Inference | Submitted results | Report |
+|---|---|---|---|---|
+| Single MLP | [training.py](driams/pipelines/single_mlp/training.py) | [inference.py](driams/pipelines/single_mlp/inference.py) | [single_mlp](results/reference/models/single_mlp/) | [Summary](reports/models/single_mlp/summary.md) · [Analysis](reports/models/single_mlp/analysis.docx) |
+| MC Dropout | [training.py](driams/pipelines/mc_dropout/training.py) | [inference.py](driams/pipelines/mc_dropout/inference.py) | [mc_dropout](results/reference/models/mc_dropout/) | [Summary](reports/models/mc_dropout/summary.md) · [Analysis](reports/models/mc_dropout/analysis.docx) |
+| Deep Ensemble | [training.py](driams/pipelines/deep_ensemble/training.py) | [inference.py](driams/pipelines/deep_ensemble/inference.py) | [deep_ensemble](results/reference/models/deep_ensemble/) | [Summary](reports/models/deep_ensemble/summary.md) · [Analysis](reports/models/deep_ensemble/analysis.docx) |
+
+[Shared training code](driams/training.py) implements the MLP, optimizer, validation loop, early stopping and checkpoint storage. [Baselines](driams/baselines.py) cover logistic regression and the exploratory MLP and CNN1D sweep. They run separately from the three uncertainty pipelines.
+
 ## Reproduce the report
 
 Run from the repository root with **Python 3.11**. The project uses regular Python modules throughout.
@@ -38,7 +50,7 @@ python -m driams report
 python -m unittest discover -s tests -v
 ```
 
-The report command reads the seven small CSV files in [results/reference](results/reference/). A clean checkout is sufficient. Open the printed `runs/report-<timestamp>/summary.md` for the tables and five figures. The CSV summary also contains sample standard deviations across runs. You can read the [included summary](reports/summary.md) without installing Python.
+The report command reads the [submitted tables](results/reference/) included in Git. A clean checkout is sufficient. Open `runs/report-<timestamp>/summary.md` for the comparison and five figures. Each `models/<name>/` folder contains a separate Markdown report, CSV summary and risk–coverage plot. To rebuild one report, use `python -m driams report --model mc_dropout`.
 
 ## Reproduce the experiment
 
@@ -56,27 +68,42 @@ python -m driams check
 python -m driams run --out runs/full
 ```
 
-The second command runs the site diagnostics, baseline search, Single MLP, MC Dropout, Deep Ensembles, ensemble-size analysis, selective prediction and report generation on CPU. Use a **new** output folder for each run, or omit `--out` for an automatically timestamped folder. The default is four CPU threads. Use `--threads 1` to reduce CPU parallelism.
+The full run includes site diagnostics, the baseline sweep, the three uncertainty pipelines and a comparison. Choose a **new** output directory or omit `--out` to use a timestamp. The default is four CPU threads. Use `--threads 1` to reduce parallelism.
+
+To train only one model, choose one of these commands. Each skips the other models, the exploratory baselines and the site classifier.
 
 ```bash
-# Optional integration check with one epoch, one run, three MC passes and two members
-python -m driams run --quick
-
-# Evaluate a completed Python run again using its saved probabilities
-python -m driams replay runs/full
+python -m driams run --model single_mlp
+python -m driams run --model mc_dropout
+python -m driams run --model deep_ensemble
 ```
 
-The quick profile exercises the pipeline. Only the full profile follows the study schedule. The replay command reads the run's metadata, draws and diagnostic tables. It does not call the models.
+For an integration check, add `--quick` to use one epoch, one run, three MC passes and two ensemble members. Only the full profile follows the study schedule.
 
-| Output of a full run | Use |
+```text
+runs/full/
+├── run.json                  # Configuration, environment and source/data hashes
+├── models/
+│   ├── single_mlp/           # Deterministic probabilities
+│   ├── mc_dropout/           # Stochastic dropout passes
+│   └── deep_ensemble/        # Member probabilities and ablation.csv
+├── baselines/                # Logistic reference and validation-selected sweep
+├── diagnostics/              # Cohort counts, site confusion and centroid distances
+├── figures/                  # Cross-model comparison
+├── summary.md
+├── summary.csv
+└── delta_vs_reference.csv
+```
+
+| Inside each `models/<name>/` folder | Contents |
 |---|---|
-| `run.json` | Environment, seeds, parameters, train-only scale and SHA-256 of inputs and Python files |
-| `cohort.csv`, `site_confusion.csv`, `distances.csv` | Split counts and descriptive site diagnostics |
-| `baseline_selection.csv`, `logistic_trials.csv`, `training_runs.csv`, `training_history.csv` | Validation selection and learning history |
-| `checkpoints/`, `draws/`, `timing.csv` | Fitted models, individual validation and test probabilities, inference timing |
-| `baselines.csv`, `metrics.csv`, `predictions.csv`, `curves.csv`, `ablation.csv` | Baseline means, per-run results, individual predictions, entropy curves and member-count study |
-| `summary.md`, `summary.csv`, `figures/` | Report tables, means, standard deviations and five plots |
-| `delta_vs_reference.csv` | Fresh run mean minus submitted mean, matched on method, site and uncertainty score |
+| `checkpoints/`, `training_runs.csv`, `training_history.csv` | Selected weights, seed, best epoch, validation NLL and training history |
+| `draws/`, `timing.csv` | Validation and test probabilities for this model, plus inference durations |
+| `metrics.csv`, `predictions.csv`, `curves.csv` | Per-run metrics, sample-level predictions and predictive entropy risk–coverage points |
+| `summary.md`, `summary.csv`, `figures/` | Model-specific tables, means, standard deviations and risk–coverage plot |
+| `delta_vs_reference.csv` | New means minus submitted means for the same method, site and uncertainty score |
+
+To recompute metrics from saved probabilities, use `python -m driams replay runs/full`. Add `--model deep_ensemble` to evaluate just the ensemble. Replay also reads the previous combined `draws/` format. It does not fit a model.
 
 ### 3. Verify reproducibility
 
@@ -154,10 +181,12 @@ Risk is the error rate among accepted predictions. Each curve accepts spectra in
 |---|---|
 | [driams/__main__.py](driams/__main__.py) · [config.py](driams/config.py) | CLI, run metadata and fixed protocol |
 | [prepare.py](driams/prepare.py) · [data.py](driams/data.py) · [eda.py](driams/eda.py) | Raw table import, validation, splitting, scaling and diagnostics |
-| [training.py](driams/training.py) | Model definitions, independent fits, checkpoints and inference |
+| [pipelines/](driams/pipelines/) · [runner.py](driams/pipelines/runner.py) | Independent training and inference with a separate output directory per model |
+| [training.py](driams/training.py) · [baselines.py](driams/baselines.py) | Shared neural training loop and exploratory baseline selection |
+| [artifacts.py](driams/artifacts.py) | Validate model-specific tables before comparing them |
 | [metrics.py](driams/metrics.py) · [evaluate.py](driams/evaluate.py) | Uncertainty, threshold selection, scoring and replay |
 | [audit.py](driams/audit.py) · [report.py](driams/report.py) · [figures.py](driams/figures.py) | Submitted probability checks and report generation |
 | [tests/](tests/) · [results/reference/](results/reference/) | Data-independent checks and frozen aggregate tables |
-| [reports/](reports/) · [docs/](docs/) | Original [editable report](reports/group-report.docx), [member analyses](reports/members/), presentation, study protocol and guides |
+| [reports/](reports/) · [docs/](docs/) | Original [editable report](reports/group-report.docx), [model reports](reports/models/), presentation, study protocol and guides |
 
 The original notebooks and course handoff are retained locally under `archive/`. Historical model artifacts are in `runs/original/`. Neither directory is needed to render the report or train from prepared data.

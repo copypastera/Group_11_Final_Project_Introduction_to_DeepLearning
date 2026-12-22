@@ -125,6 +125,25 @@ def make_transfer(main, curves, folder):
     save(fig, folder, "curves")
 
 
+def make_model_curves(method, curves, folder):
+    fig = canvas(f"{NAMES[method]} · Risk and coverage by site",
+                 "Each line averages error rates across runs at the same accepted fraction.", 5.0)
+    ax = fig.add_subplot(111)
+    fig.subplots_adjust(left=.08, right=.96, top=.74, bottom=.17)
+    style_axis(ax)
+    for site, color in zip(SITES, COLORS):
+        line = curves[curves.site == site].groupby("coverage").risk.mean()
+        ax.plot(line.index, line, linewidth=2, color=color, label=f"Site {site}")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(bottom=0)
+    ax.set_xlabel("Accepted fraction", color=MUTED)
+    ax.set_ylabel("Error rate", color=MUTED)
+    ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.legend(frameon=False, ncol=4, loc="upper right", labelcolor=INK)
+    save(fig, folder, "risk_coverage")
+
+
 def make_shift(source, folder):
     matrix = pd.read_csv(source / "site_confusion.csv", index_col=0)
     accuracy = np.trace(matrix) / matrix.to_numpy().sum()
